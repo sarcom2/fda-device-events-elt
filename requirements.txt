@@ -1,0 +1,5 @@
+# ingestion + dbt. Running the models on a Snowflake trial for now.
+requests>=2.31
+pyarrow>=15
+dbt-snowflake>=1.8
+dbt-bigquery>=1.8
