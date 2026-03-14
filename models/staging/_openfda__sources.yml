@@ -1,0 +1,25 @@
+version: 2
+
+sources:
+  - name: raw_openfda
+    description: >
+      Raw openFDA device adverse event reports (MAUDE), landed as-is from the
+      API. This slice is Cardiovascular devices, reports received in Q1 2024.
+      The extract/load step is in ingestion/ (Airbyte in real life, a Python
+      fallback for CI).
+    schema: raw_openfda
+    # freshness here means "how long since we last ingested". The loader stamps
+    # _loaded_at = now() on every run, so a fresh build is always green; let it
+    # go stale for a week and it warns.
+    loaded_at_field: _loaded_at
+    freshness:
+      warn_after: {count: 7, period: day}
+      error_after: {count: 30, period: day}
+    tables:
+      - name: device_events
+        description: "One row per MDR report (primary device + first patient flattened during ingest)."
+        columns:
+          - name: mdr_report_key
+            description: "openFDA's stable key for the report - more reliable than report_number for uniqueness."
+          - name: event_type
+            description: "Outcome reported to FDA: Death, Injury, Malfunction, Other."
