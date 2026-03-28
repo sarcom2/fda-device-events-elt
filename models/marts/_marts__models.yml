@@ -1,0 +1,92 @@
+version: 2
+
+models:
+  - name: fact_adverse_event
+    description: "Star-schema fact, one row per MDR report. FKs to the four dims + degenerate dims + measures/flags."
+    columns:
+      - name: mdr_report_key
+        description: "Grain of the table - openFDA report key."
+        data_tests:
+          - not_null
+          - unique
+      - name: device_sk
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_device')
+              field: device_sk
+      - name: manufacturer_sk
+        data_tests:
+          - relationships:
+              to: ref('dim_manufacturer')
+              field: manufacturer_sk
+      - name: event_type_sk
+        data_tests:
+          - relationships:
+              to: ref('dim_event_type')
+              field: event_type_sk
+      - name: date_received_sk
+        data_tests:
+          - relationships:
+              to: ref('dim_date')
+              field: date_sk
+      - name: date_received
+        data_tests:
+          - not_null
+      - name: is_death
+        description: "Model target downstream: did this report end in a death."
+        data_tests:
+          - not_null
+
+  - name: dim_device
+    description: "Device dimension at FDA product-code grain."
+    columns:
+      - name: device_sk
+        data_tests:
+          - not_null
+          - unique
+      - name: device_class
+        description: "FDA risk class: 1 (low) to 3 (high)."
+        data_tests:
+          - accepted_values:
+              values: ["1", "2", "3"]
+              config:
+                where: "device_class is not null"
+
+  - name: dim_manufacturer
+    description: "Manufacturer dimension (name-based, uppercased)."
+    columns:
+      - name: manufacturer_sk
+        data_tests:
+          - not_null
+          - unique
+
+  - name: dim_event_type
+    description: "Outcome dimension with a severity ordering."
+    columns:
+      - name: event_type_sk
+        data_tests:
+          - not_null
+          - unique
+      - name: severity_rank
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1, 2, 3, 4]
+              quote: false
+
+  - name: dim_date
+    description: "Calendar dimension from dbt_utils.date_spine."
+    columns:
+      - name: date_sk
+        data_tests:
+          - not_null
+          - unique
+
+  - name: mart_device_safety
+    description: "Wide, denormalised report-level mart. Feeds the dashboard and the risk-model project."
+    columns:
+      - name: mdr_report_key
+        data_tests:
+          - not_null
+          - unique

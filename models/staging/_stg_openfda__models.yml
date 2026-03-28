@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: stg_openfda__device_events
+    description: "Cleaned + typed openFDA device events. One row per raw report record (pre-dedup)."
+    columns:
+      - name: mdr_report_key
+        description: "openFDA report key."
+        data_tests:
+          - not_null
+      - name: event_type
+        description: "Death / Injury / Malfunction / Other."
+        data_tests:
+          - accepted_values:
+              values: ["Death", "Injury", "Malfunction", "Other", "No answer provided"]
+              config:
+                where: "event_type is not null"
+      - name: is_death
+        description: "True when the report's outcome was a death. This is the model target downstream."
+        data_tests:
+          - not_null
+      - name: is_serious
+        data_tests:
+          - not_null
+      - name: patient_sex
+        description: "openFDA reports this spelled out and uppercased in staging."
+        data_tests:
+          - accepted_values:
+              values: ["MALE", "FEMALE", "UNKNOWN", "PREFER NOT TO DISCLOSE"]
+              config:
+                where: "patient_sex is not null"
