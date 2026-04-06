@@ -1,7 +1,27 @@
-# dbt profile. On a Snowflake trial while I get the models right.
+# Three targets, one set of models. DuckDB is what actually runs (locally and in
+# CI, no credentials needed). BigQuery is the cloud target and runs when the env
+# vars are set. Snowflake is where this project started - my trial ran out so I
+# moved everything to DuckDB, and I left the target wired as proof the SQL never
+# leaned on anything Snowflake-specific.
 fda_device_events:
-  target: snowflake
+  target: duckdb
   outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH', 'fda_events.duckdb') }}"
+      threads: 4
+      extensions:
+        - parquet
+
+    bigquery:
+      type: bigquery
+      method: service-account
+      keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS', '') }}"
+      project: "{{ env_var('BQ_PROJECT', '') }}"
+      dataset: "{{ env_var('BQ_DATASET', 'fda_device_events') }}"
+      location: "{{ env_var('BQ_LOCATION', 'US') }}"
+      threads: 4
+
     snowflake:
       type: snowflake
       account: "{{ env_var('SNOWFLAKE_ACCOUNT', '') }}"
@@ -11,13 +31,4 @@ fda_device_events:
       warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'COMPUTE_WH') }}"
       database: "{{ env_var('SNOWFLAKE_DATABASE', 'FDA_DEVICE_EVENTS') }}"
       schema: "{{ env_var('SNOWFLAKE_SCHEMA', 'PUBLIC') }}"
-      threads: 4
-
-    bigquery:
-      type: bigquery
-      method: service-account
-      keyfile: "{{ env_var('GOOGLE_APPLICATION_CREDENTIALS', '') }}"
-      project: "{{ env_var('BQ_PROJECT', '') }}"
-      dataset: "{{ env_var('BQ_DATASET', 'fda_device_events') }}"
-      location: "{{ env_var('BQ_LOCATION', 'US') }}"
       threads: 4

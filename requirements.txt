@@ -1,5 +1,8 @@
-# ingestion + dbt. Running the models on a Snowflake trial for now.
+# Ingestion + transform deps.
+# DuckDB is the engine that actually runs locally and in CI. BigQuery is wired
+# up too (see profiles.yml) but I don't run it on every build.
 requests>=2.31
 pyarrow>=15
-dbt-snowflake>=1.8
+duckdb>=1.0
+dbt-duckdb>=1.8
 dbt-bigquery>=1.8
