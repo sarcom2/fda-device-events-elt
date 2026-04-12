@@ -1,15 +1,19 @@
 -- One trustworthy row per report. Two jobs here:
---   1) dedup - the same MDR report key can show up more than once, so keep the
---      most recently loaded copy (dbt_utils.deduplicate).
+--   1) dedup - the same MDR report key can appear more than once, so I keep the
+--      most recently loaded copy. (Heads up: I started with dbt_utils.deduplicate
+--      but its default DuckDB path does a NATURAL JOIN, and since openFDA has
+--      nulls everywhere, null != null quietly dropped every single row. A plain
+--      QUALIFY is portable across DuckDB/BigQuery/Snowflake and skips that trap.)
 --   2) add the derived features + a coalesced "*_key" for each dimension key so
 --      every fact row is guaranteed to match a dimension member (no orphan FKs).
 
 with deduped as (
-    {{ dbt_utils.deduplicate(
-        relation=ref('stg_openfda__device_events'),
-        partition_by='mdr_report_key',
-        order_by='_loaded_at desc'
-    ) }}
+    select *
+    from {{ ref('stg_openfda__device_events') }}
+    qualify row_number() over (
+        partition by mdr_report_key
+        order by _loaded_at desc
+    ) = 1
 )
 
 select
