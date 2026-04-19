@@ -1,0 +1,48 @@
+name: dbt CI
+
+# Runs the whole pipeline on every push / PR. No cloud credentials involved -
+# it loads the committed snapshot into DuckDB and builds + tests there, so it's
+# green out of the box for anyone who forks it.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DBT_PROFILES_DIR: .
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: dbt deps
+        run: dbt deps
+
+      - name: Load the frozen snapshot into DuckDB (stands in for Airbyte)
+        run: python ingestion/load_snapshot.py
+
+      - name: Build + test the whole project on DuckDB
+        run: dbt build
+
+      - name: Generate lineage docs
+        run: dbt docs generate
+
+      - name: Upload lineage docs
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs
+          path: |
+            target/index.html
+            target/manifest.json
+            target/catalog.json
