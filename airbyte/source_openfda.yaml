@@ -1,0 +1,73 @@
+# Airbyte low-code (declarative) source for the openFDA device event API.
+#
+# This is the manifest I built the connector from in Airbyte OSS (running
+# locally in Docker). openFDA doesn't have an official Airbyte connector, so I
+# used the Connector Builder / low-code YAML instead of writing a full Python
+# source. In CI I don't stand up Airbyte - ingestion/extract_openfda.py pulls the
+# exact same rows - but this is the real config the "proper" ingestion runs on.
+version: "5.0.0"
+type: DeclarativeSource
+
+check:
+  type: CheckStream
+  stream_names:
+    - device_events
+
+streams:
+  - type: DeclarativeStream
+    name: device_events
+    primary_key: mdr_report_key
+    retriever:
+      type: SimpleRetriever
+      requester:
+        type: HttpRequester
+        url_base: "https://api.fda.gov"
+        path: "/device/event.json"
+        http_method: GET
+        request_parameters:
+          search: >-
+            device.openfda.medical_specialty_description:{{ config['specialty'] }}
+            AND date_received:[{{ config['start_date'] }} TO {{ config['end_date'] }}]
+      record_selector:
+        type: RecordSelector
+        extractor:
+          type: DpathExtractor
+          field_path:
+            - results
+      paginator:
+        type: DefaultPaginator
+        page_size_option:
+          type: RequestOption
+          field_name: limit
+          inject_into: request_parameter
+        pagination_strategy:
+          type: OffsetIncrement
+          page_size: 100
+        page_token_option:
+          type: RequestOption
+          field_name: skip
+          inject_into: request_parameter
+
+spec:
+  type: Spec
+  connection_specification:
+    "$schema": http://json-schema.org/draft-07/schema#
+    type: object
+    additionalProperties: true
+    required:
+      - specialty
+      - start_date
+      - end_date
+    properties:
+      specialty:
+        type: string
+        title: Medical specialty
+        default: Cardiovascular
+      start_date:
+        type: string
+        title: Received from (YYYYMMDD)
+        default: "20240101"
+      end_date:
+        type: string
+        title: Received to (YYYYMMDD)
+        default: "20240229"
