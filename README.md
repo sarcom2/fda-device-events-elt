@@ -32,8 +32,8 @@ because the portability turned out to be real.
 ## The data
 
 - **Source:** [openFDA device event API](https://open.fda.gov/apis/device/event/) (public, no key needed for light use).
-- **Slice:** Cardiovascular devices, reports *received* Jan-Feb 2024.
-- **Size:** ~17,350 reports, of which **308 are deaths (1.78%)**. That imbalance
+- **Slice:** Cardiovascular devices, all reports *received* in 2024.
+- **Size:** ~108,265 reports, of which **1,878 are deaths (1.73%)**. That imbalance
   is the whole point downstream.
 - Ingestion is idempotent and reproducible: a frozen Parquet snapshot lives in
   `data/snapshots/` so CI builds the exact same numbers every time, and

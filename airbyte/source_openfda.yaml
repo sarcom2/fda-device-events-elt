@@ -70,4 +70,4 @@ spec:
       end_date:
         type: string
         title: Received to (YYYYMMDD)
-        default: "20240229"
+        default: "20241231"

@@ -13,6 +13,7 @@ No API key needed for light use (it's rate limited, so be nice to it).
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import sys
 import time
 from pathlib import Path
@@ -30,6 +31,13 @@ PAGE = 999
 # window I pull has to stay under that. Learned this the annoying way after a
 # run just stopped returning rows around skip=25000.
 MAX_SKIP = 25000
+
+
+def _join(items) -> str:
+    """openFDA list fields sometimes carry None entries mixed in with the real
+    values, so join only the strings - a stray null shouldn't kill the whole run.
+    (Didn't hit this until I pulled a full year of data. Of course.)"""
+    return "|".join(str(x) for x in (items or []) if x is not None)
 
 
 def flatten(rec: dict) -> dict:
@@ -52,9 +60,9 @@ def flatten(rec: dict) -> dict:
         "date_of_event": rec.get("date_of_event"),
         "report_source_code": rec.get("report_source_code"),
         "reporter_occupation_code": rec.get("reporter_occupation_code"),
-        "source_type": "|".join(rec.get("source_type") or []),
-        "product_problems": "|".join(rec.get("product_problems") or []),
-        "remedial_action": "|".join(rec.get("remedial_action") or []),
+        "source_type": _join(rec.get("source_type")),
+        "product_problems": _join(rec.get("product_problems")),
+        "remedial_action": _join(rec.get("remedial_action")),
         "number_devices_in_event": rec.get("number_devices_in_event"),
         "number_patients_in_event": rec.get("number_patients_in_event"),
         # device (the primary / first one listed on the report)
@@ -72,7 +80,7 @@ def flatten(rec: dict) -> dict:
         # patient (first one on the report)
         "patient_sex": pat.get("patient_sex"),
         "patient_age": pat.get("patient_age"),
-        "patient_problems": "|".join(pat.get("patient_problems") or []),
+        "patient_problems": _join(pat.get("patient_problems")),
     }
 
 
@@ -124,11 +132,28 @@ def pull(specialty: str, start: str, end: str) -> list[dict]:
     return rows
 
 
+def _month_windows(start: str, end: str):
+    """Split [start, end] into one (start, end) pair per calendar month.
+
+    openFDA caps skip at 25k rows per search, and a single specialty stays well
+    under that in a month, so pulling a whole year means walking it month by
+    month instead of slamming into the cap.
+    """
+    s = dt.datetime.strptime(start, "%Y%m%d").date()
+    e = dt.datetime.strptime(end, "%Y%m%d").date()
+    cur = s.replace(day=1)
+    while cur <= e:
+        nxt = (cur.replace(year=cur.year + 1, month=1)
+               if cur.month == 12 else cur.replace(month=cur.month + 1))
+        yield max(cur, s).strftime("%Y%m%d"), min(nxt - dt.timedelta(days=1), e).strftime("%Y%m%d")
+        cur = nxt
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Pull openFDA device events to Parquet")
     ap.add_argument("--specialty", default="Cardiovascular")
     ap.add_argument("--start", default="20240101", help="YYYYMMDD")
-    ap.add_argument("--end", default="20240229", help="YYYYMMDD")
+    ap.add_argument("--end", default="20241231", help="YYYYMMDD")
     ap.add_argument(
         "--out",
         default="data/snapshots/device_events_cardio_2024.parquet",
@@ -136,7 +161,10 @@ def main() -> None:
     a = ap.parse_args()
 
     print(f"pulling {a.specialty} events {a.start}..{a.end}", file=sys.stderr)
-    rows = pull(a.specialty, a.start, a.end)
+    rows: list[dict] = []
+    for m_start, m_end in _month_windows(a.start, a.end):
+        print(f"  month {m_start}..{m_end}", file=sys.stderr)
+        rows.extend(pull(a.specialty, m_start, m_end))
     if not rows:
         sys.exit("no rows came back - check the specialty spelling or the date window")
 
@@ -164,7 +192,12 @@ def _selfcheck() -> None:
     assert f["brand_name"] == "PACEMAKER" and f["device_class"] == "3"
     assert f["patient_sex"] == "F"
     assert f["source_type"] == "Manufacturer report|User facility"
+    assert _join(["a", None, "b"]) == "a|b"  # None entries get skipped, not joined
     assert "mdr_text" not in f  # narrative stays out on purpose (leakage)
+
+    wins = list(_month_windows("20240101", "20240315"))
+    assert wins[0] == ("20240101", "20240131")
+    assert wins[-1] == ("20240301", "20240315") and len(wins) == 3
     print("selfcheck ok")
 
 
