@@ -68,6 +68,14 @@ Layers:
   tables) plus a wide, denormalised `mart_device_safety` that feeds the
   dashboard and the model.
 
+## Dashboards
+
+- **Evidence.dev** (`dashboard/`) is the real one: SQL + markdown over the DuckDB
+  mart, builds to a static site in CI.
+- **Looker Studio** (`looker-studio/`) mirrors it for people who live in Google's
+  BI tool. That folder has the aggregated CSVs plus a 2-minute recipe, since
+  Looker Studio is hosted and can't live in the repo itself.
+
 ## Stack
 
 | Piece | Tool |
