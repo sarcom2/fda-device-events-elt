@@ -1,5 +1,7 @@
 # FDA device events, an ELT pipeline (Airbyte · dbt · DuckDB / BigQuery)
 
+> **Built:** March – May 2026
+
 An end-to-end ELT pipeline over real **FDA medical device adverse-event data**
 (the openFDA MAUDE database). It ingests reports from the API, models them into
 a star schema with dbt (staging → intermediate → marts), tests the whole thing,

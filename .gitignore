@@ -22,3 +22,6 @@ node_modules/
 
 .DS_Store
 .user.yml
+
+# scratch csv used only for the live Looker Studio upload
+looker-studio/device_safety_looker.csv
